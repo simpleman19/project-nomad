@@ -7,6 +7,7 @@ never sent upstream. Start with the root [AGENTS.md](../../AGENTS.md).
 | File | What it covers |
 |---|---|
 | [workflow.md](workflow.md) | Remotes, branches, syncing with upstream, composing upstream pull requests, commands |
+| [dev-environment.md](dev-environment.md) | Standing up, wiping and reloading the dev stack (`fork/dev/dev-stack.yaml`) |
 | [bugs.md](bugs.md) | Backend, AI and Knowledge Base bugs, one entry each, with upstream status |
 | [ui-bugs.md](ui-bugs.md) | Interface bugs and structural interface problems, with what the source shows |
 | [ai-findings.md](ai-findings.md) | Observed behaviour of the AI chat and embeddings, with evidence status |

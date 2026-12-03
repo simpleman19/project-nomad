@@ -1,0 +1,4 @@
+# Mounted at /app/.gitignore in the dev containers. See fork/docs/dev-environment.md.
+# Tailwind scans the project folder for class names and skips what this file
+# lists. Without it, it reads the whole ZIM library into memory.
+storage/

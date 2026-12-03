@@ -34,7 +34,7 @@ detail.
 | `collections/` | Curated content manifests as JSON (Kiwix categories, Wikipedia options, maps, creator packs). Copied into the image. |
 | `install/` | Install, start, stop and update scripts, `management_compose.yaml`, the container `entrypoint.sh`, and the sidecar images (updater, disk collector, translate). |
 | `Dockerfile` | Builds the admin image. Copies named paths only. |
-| `fork/` | Ours. Documentation lives in `fork/docs/`. |
+| `fork/` | Ours. Documentation lives in `fork/docs/`, the dev stack in `fork/dev/`. |
 
 ## How it runs
 
@@ -141,6 +141,7 @@ What we have found about how these behave is in
 | Design ideas and decisions for the AI side | `fork/docs/ai-design-notes.md` |
 | Research from outside sources | Its own file in `fork/docs/`, listed in the index |
 | Git or process changes | `fork/docs/workflow.md` |
+| Changes to the dev stack or how to run it | `fork/docs/dev-environment.md` and `fork/dev/` |
 
 Write down what was seen, when, against which version, and how well it is
 supported. The evidence-status words are defined in `fork/docs/README.md`.

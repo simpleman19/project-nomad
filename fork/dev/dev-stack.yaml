@@ -1,0 +1,134 @@
+# Dev stack for the fork. See fork/docs/dev-environment.md before using it.
+#
+# Not named compose.yaml on purpose: upstream's .gitignore ignores that name.
+# Run every command from the repository root:
+#
+#   docker compose -f fork/dev/dev-stack.yaml <command>
+#
+# The admin and worker run the checkout's admin/ folder, mounted at /app, so
+# the absolute file paths NOMAD stores (/app/storage/zim/...) are the same as
+# on the release install and copied data keeps matching.
+
+name: nomad-dev
+
+x-admin: &admin
+  # The root Dockerfile, built in full: the same Node version, system packages
+  # and pinned tools (pmtiles) as a release image. The application code baked
+  # into it is not used: the checkout is mounted over /app below. The image's
+  # entrypoint (migrate, seed, start) is switched off so each service runs
+  # only its own command.
+  build:
+    context: ../..
+    dockerfile: Dockerfile
+  image: nomad-dev-admin
+  entrypoint: []
+  working_dir: /app
+  # Host networking: outside production the admin reaches Ollama, Qdrant and
+  # Kiwix at localhost, and MySQL and Redis are published on localhost below.
+  network_mode: host
+  # Hard cap. Without it a runaway Node process takes the whole machine into
+  # the kernel's out-of-memory killer (seen 2026-12-03: 11.8 GB in seconds).
+  # With it, only this container is killed and the exit is visible.
+  mem_limit: 4g
+  memswap_limit: 4g
+  volumes:
+    - ../../admin:/app
+    - node_modules:/app/node_modules
+    - ../../collections:/collections:ro
+    - ../../README.md:/app/README.md:ro
+    # Keeps Tailwind's source scan out of /app/storage. Inside the container
+    # /app has no .gitignore of its own: upstream's is at the repository root.
+    - ./app.gitignore:/app/.gitignore:ro
+    # Dev-only storage (uploads, NOMAD.md, caches), with the real library and
+    # maps mounted over it. The ZIM and map folders are the release install's
+    # own: changes made here are real.
+    - storage:/app/storage
+    - /opt/project-nomad/storage/zim:/app/storage/zim
+    - /opt/project-nomad/storage/maps:/app/storage/maps
+    - /var/run/docker.sock:/var/run/docker.sock
+  environment:
+    NODE_ENV: development
+    # Open to the network, like the release admin. There is no authentication.
+    HOST: 0.0.0.0
+    PORT: 8080
+    URL: http://localhost:8080
+    LOG_LEVEL: debug
+    # Dev-only value. Not the release install's key.
+    APP_KEY: nomad-dev-app-key-not-a-secret-0000
+    SESSION_DRIVER: cookie
+    DB_HOST: 127.0.0.1
+    DB_PORT: 3306
+    DB_DATABASE: nomad
+    DB_USER: nomad_user
+    DB_PASSWORD: nomad_dev
+    DB_SSL: "false"
+    REDIS_HOST: 127.0.0.1
+    REDIS_PORT: 6379
+    # Host path used for the bind mounts of service containers.
+    NOMAD_STORAGE_PATH: /opt/project-nomad/storage
+  depends_on:
+    mysql:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  admin:
+    <<: *admin
+    container_name: nomad_dev_admin
+    command: npm run dev
+
+  worker:
+    <<: *admin
+    container_name: nomad_dev_worker
+    command: node ace queue:work --all
+
+  mysql:
+    image: mysql:8.0
+    container_name: nomad_dev_mysql
+    ports:
+      - "127.0.0.1:3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: nomad_dev_root
+      MYSQL_DATABASE: nomad
+      MYSQL_USER: nomad_user
+      MYSQL_PASSWORD: nomad_dev
+    volumes:
+      - mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    container_name: nomad_dev_redis
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Takes the release Qdrant's ports, so nomad_qdrant must be stopped first.
+  qdrant:
+    image: qdrant/qdrant:v1.16
+    container_name: nomad_dev_qdrant
+    ports:
+      - "127.0.0.1:6333:6333"
+      - "127.0.0.1:6334:6334"
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+    volumes:
+      - qdrant:/qdrant/storage
+
+volumes:
+  node_modules:
+  storage:
+  mysql:
+  redis:
+  qdrant:

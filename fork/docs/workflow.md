@@ -64,6 +64,8 @@ The full rules are in the root [CONTRIBUTING.md](../../CONTRIBUTING.md).
 ## Commands
 
 All from `admin/`. The image builds on Node 22 (see the root `Dockerfile`).
+On Tars they run inside the dev container; how, and what each check reports
+on unchanged `dev`, is in [dev-environment.md](dev-environment.md).
 
 | Command | What it does |
 |---|---|
@@ -76,12 +78,73 @@ All from `admin/`. The image builds on Node 22 (see the root `Dockerfile`).
 | `node ace eval:retrieval --ablate` | Retrieval eval, no chat model needed |
 | `node ace eval:generation --model=<model> --all-modes` | Generation eval |
 
+## Dev environment: what the source requires
+
+Read from `dev` at `11dc9dd` on 2026-12-03, and checked against Tars the
+same day. These are the constraints the dev stack was designed around.
+
+- **Service containers are reached at `localhost` outside production.**
+  `DockerService.getServiceURL` uses the container name as the hostname
+  when `NODE_ENV` is `production` and `localhost` otherwise. On Tars the
+  release install publishes Ollama (11434), Qdrant (6333, 6334) and Kiwix
+  (8090) on the host, so a dev admin on bare metal can reach all three.
+- **It only returns a URL for a service its own database marks as
+  installed.** A dev admin with a fresh database would see Ollama, Qdrant
+  and Kiwix as not installed. What its install action does when the
+  container already exists has not been read.
+- **MySQL and Redis are not published.** `install/management_compose.yaml`
+  gives neither a `ports` entry, and nothing listens on 3306 or 6379 on
+  Tars. A dev admin needs its own MySQL and Redis, or the release compose
+  has to change.
+- **Sharing them would be wrong anyway.** A shared Redis means dev queue
+  workers take the release install's jobs and the reverse. A shared MySQL
+  means dev migrations change the release install's schema.
+- **Storage is resolved from the working directory**, as
+  `process.cwd() + '/storage/...'`, so on bare metal it is `admin/storage/`
+  (ignored by upstream's `.gitignore`). The release storage under
+  `/opt/project-nomad/storage` is owned by root and read-only to a normal
+  user.
+- **Stored file paths depend on the working directory.** Both the index and
+  the state table record each file by absolute path, built from
+  `process.cwd()`. On the release install that is `/app/storage/zim/<file>`
+  (observed on Tars in a Qdrant point's `source` payload and in
+  `GET /api/rag/files`). An admin run from a checkout would build
+  `<checkout>/admin/storage/zim/<file>` instead, so a copied index and
+  database would not match any file it sees. A dev admin that uses copied
+  data has to run with `/app` as its working directory.
+- **What the admin writes into storage:** `zim/` (downloads, deletions, and
+  `kiwix-library.xml`, rewritten by temp file and rename), `maps/`,
+  `kb_uploads/`, `NOMAD.md`, `drug-data/`, and cache files in the root.
+- **Child container binds follow the release admin.** The host path for
+  binds is taken from the `/app/storage` mount of a container named
+  `nomad_admin`, falling back to `NOMAD_STORAGE_PATH`.
+- **Port 8080 is taken** by the release admin.
+- **Copying the index** between two Qdrant instances works over HTTP
+  (current Qdrant docs, read 2026-12-03, written for 1.20; not yet tried on
+  1.16.3): `POST /collections/{name}/snapshots` to create, `GET
+  /collections/{name}/snapshots/{file}` to download, `POST
+  /collections/{name}/snapshots/upload?priority=snapshot` (multipart field
+  `snapshot`) to restore. The target collection is created if missing and
+  the snapshot carries the collection configuration. Restores need the same
+  or the next minor version.
+- **The Qdrant collection name is fixed** (`nomad_knowledge_base`), so a dev
+  admin pointed at the release Qdrant reads and writes the real index.
+- **The Docker socket** is at `/var/run/docker.sock`. Container names are
+  fixed (`nomad_ollama` and so on), so a dev admin with socket access
+  manages the same containers as the release admin.
+- **Environment variables** are listed in `admin/start/env.ts`, with a
+  starting point in `admin/.env.example`. Outside production the log goes
+  to the console, not to `storage/logs/admin.log`.
+
+## Dev environment
+
+Stood up on Tars on 2026-12-03 as a container stack. How to run, wipe and
+reload it is in [dev-environment.md](dev-environment.md). Node is not
+installed on the host; the commands in the table above run inside the dev
+container, and the results on unchanged `dev` are recorded there.
+
 ## Not set up yet
 
-- A development environment. Node is not installed on Tars, and how a
-  bare-metal admin server reaches the MySQL, Redis, Ollama, Qdrant and Kiwix
-  containers of the release install has not been worked out. None of the
-  commands above have been run from this checkout.
 - Running a build of the fork in place of the release install.
 - PR #1506 adds a migration (`chat_messages.steps`). Whether the release
   admin still runs against a database with that column is unchecked.
