@@ -285,3 +285,21 @@ Ideas stage, nothing built. Three stages, each building on the one before:
 Not checked: whether NOMAD already records the chunking version or embedding
 model per file.
 
+
+## Candidate models (noted 2026-12-03)
+
+Models to consider for testing, as GGUF builds on Hugging Face. This is a
+list of names only: nothing about them has been read or verified here
+(sizes, licenses, tool-calling support, whether Ollama can pull them), and
+none has been run on Tars.
+
+| Model | Source |
+|---|---|
+| Granite 4.2 3B | <https://huggingface.co/ibm-granite/granite-4.2-3b-GGUF> |
+| LFM3 1.7B | <https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF> |
+| Gemma 4 E2B (instruction-tuned) | <https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF> |
+| Gemma 4 E4B (instruction-tuned) | <https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF> |
+| Qwen3.6 35B A3B | <https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF> |
+| Ternary Bonsai 2.5 27B | <https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF> |
+
+`lfm3:1.7b` is already installed on Tars through Ollama's own library.
